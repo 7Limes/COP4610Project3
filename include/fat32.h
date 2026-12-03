@@ -78,3 +78,42 @@ void fat32_info(const fat32_t *fs);
 
 /* Byte offset of the first sector of a data cluster. */
 uint64_t fat32_cluster_offset(const fat32_t *fs, uint32_t cluster);
+
+/* --- FAT / directory helpers --- */
+
+#define ATTR_READ_ONLY 0x01
+#define ATTR_HIDDEN    0x02
+#define ATTR_SYSTEM    0x04
+#define ATTR_VOLUME_ID 0x08
+#define ATTR_DIRECTORY 0x10
+#define ATTR_ARCHIVE   0x20
+#define ATTR_LONG_NAME 0x0F
+
+#define FAT32_EOC      0x0FFFFFF8   /* values >= this mark end of chain */
+#define FAT32_MASK     0x0FFFFFFF
+
+/* Next cluster in the chain, or a value >= FAT32_EOC at the end. */
+uint32_t fat32_next_cluster(const fat32_t *fs, uint32_t cluster);
+
+/* First data cluster stored in a directory entry. */
+uint32_t fat32_entry_cluster(const dentry_t *e);
+
+/* Turns an 8.3 name ("HELLO   TXT") into its display form ("HELLO.TXT").
+ * out must hold at least 13 bytes. */
+void fat32_format_name(const dentry_t *e, char out[13]);
+
+/* Calls cb for each live short-name entry in the directory starting at
+ * dir_cluster. This skips deleted, long-name and volume-label entries.
+ * Returns 1 if cb stopped early (cb returned nonzero), 0 if the walk
+ * finished, or -1 on I/O error. */
+typedef int (*fat32_dir_cb)(const dentry_t *e, void *ctx);
+int fat32_walk_dir(const fat32_t *fs, uint32_t dir_cluster,
+                   fat32_dir_cb cb, void *ctx);
+
+/* Looks up name (case-insensitive) in a directory. 0 if found, -1 if not. */
+int fat32_find(const fat32_t *fs, uint32_t dir_cluster,
+               const char *name, dentry_t *out);
+
+/* --- commands --- */
+void fat32_ls(const fat32_t *fs);
+int  fat32_cd(fat32_t *fs, const char *path);

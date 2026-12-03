@@ -49,6 +49,13 @@ int main(int argc, char *argv[])
             break;
         } else if (strcmp(cmd, "info") == 0) {
             fat32_info(&fs);
+        } else if (strcmp(cmd, "ls") == 0) {
+            fat32_ls(&fs);
+        } else if (strcmp(cmd, "cd") == 0) {
+            if (tokens->size != 2)
+                printf("Usage: cd [DIRNAME]\n");
+            else
+                fat32_cd(&fs, tokens->items[1]);
         } else {
             printf("Error: unknown command '%s'\n", cmd);
         }
