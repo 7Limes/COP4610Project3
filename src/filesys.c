@@ -1,4 +1,6 @@
 #include "fat32.h"
+#include "create.h"
+#include "read.h"
 #include "lexer.h"
 
 #include <stdio.h>
@@ -24,6 +26,8 @@ int main(int argc, char *argv[])
     fat32_t fs;
     if (fat32_mount(&fs, argv[1]) != 0)
         return 1;
+
+    open_files_t opened = {0};
 
     while (1) {
         print_prompt(&fs);
@@ -56,6 +60,41 @@ int main(int argc, char *argv[])
                 printf("Usage: cd [DIRNAME]\n");
             else
                 fat32_cd(&fs, tokens->items[1]);
+        } else if (strcmp(cmd, "creat") == 0) {
+            if (tokens->size != 2)
+                printf("Usage: creat [FILENAME]\n");
+            else
+                fat32_creat(&fs, tokens->items[1]);
+        } else if (strcmp(cmd, "mkdir") == 0) {
+            if (tokens->size != 2)
+                printf("Usage: mkdir [DIRNAME]\n");
+            else
+                fat32_mkdir(&fs, tokens->items[1]);
+        } else if (strcmp(cmd, "open") == 0) {
+            if (tokens->size != 3)
+                printf("Usage: open [FILENAME] [FLAGS]\n");
+            else
+                fat32_open(&fs, &opened, tokens->items[1], tokens->items[2]);
+        } else if (strcmp(cmd, "close") == 0) {
+            if (tokens->size != 2)
+                printf("Usage: close [FILENAME]\n");
+            else
+                fat32_close(&fs, &opened, tokens->items[1]);
+        } else if (strcmp(cmd, "lsof") == 0) {
+            if (tokens->size != 1)
+                printf("Usage: lsof\n");
+            else
+                fat32_lsof(&opened);
+        } else if (strcmp(cmd, "lseek") == 0) {
+            if (tokens->size != 3)
+                printf("Usage: lseek [FILENAME] [OFFSET]\n");
+            else
+                fat32_lseek(&fs, &opened, tokens->items[1], tokens->items[2]);
+        } else if (strcmp(cmd, "read") == 0) {
+            if (tokens->size != 3)
+                printf("Usage: read [FILENAME] [SIZE]\n");
+            else
+                fat32_read(&fs, &opened, tokens->items[1], tokens->items[2]);
         } else {
             printf("Error: unknown command '%s'\n", cmd);
         }
@@ -63,6 +102,7 @@ int main(int argc, char *argv[])
         free_tokens(tokens);
     }
 
+    fat32_close_all(&opened);
     fat32_unmount(&fs);
     return 0;
 }
