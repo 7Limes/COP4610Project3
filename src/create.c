@@ -7,7 +7,7 @@
 
 /* A short FAT32 name is 8 characters plus an optional 3-character extension.
  * Our assignment usually uses names without extensions, but 8.3 names work. */
-static int make_short_name(const char *name, uint8_t out[11])
+int fat32_make_short_name(const char *name, uint8_t out[11])
 {
     size_t len = strlen(name);
     const char *dot = strchr(name, '.');
@@ -43,7 +43,7 @@ static int valid_cluster(const fat32_t *fs, uint32_t c)
 
 /* Write an entry to every FAT copy (or to the selected FAT if mirroring is
  * disabled in BPB_ExtFlags). Keep the high four reserved bits intact. */
-static int set_fat_entry(fat32_t *fs, uint32_t cluster, uint32_t value)
+int fat32_set_fat_entry(fat32_t *fs, uint32_t cluster, uint32_t value)
 {
     const bpb_t *b = &fs->bpb;
     unsigned first = 0;
@@ -123,7 +123,7 @@ static int zero_cluster(fat32_t *fs, uint32_t cluster)
 }
 
 /* Find an unused data cluster, clear its contents, and mark it end-of-chain. */
-static int alloc_cluster(fat32_t *fs, uint32_t *out)
+int fat32_alloc_cluster(fat32_t *fs, uint32_t *out)
 {
     for (uint32_t c = 2; valid_cluster(fs, c); c++) {
         uint64_t off = (uint64_t)fs->first_fat_sector * fs->bpb.BPB_BytsPerSec +
@@ -134,7 +134,7 @@ static int alloc_cluster(fat32_t *fs, uint32_t *out)
             return -1;
         if ((value & FAT32_MASK) != 0)
             continue;
-        if (zero_cluster(fs, c) != 0 || set_fat_entry(fs, c, FAT32_EOC) != 0)
+        if (zero_cluster(fs, c) != 0 || fat32_set_fat_entry(fs, c, FAT32_EOC) != 0)
             return -1;
         update_fsinfo(fs, -1, c + 1);
         *out = c;
@@ -143,15 +143,15 @@ static int alloc_cluster(fat32_t *fs, uint32_t *out)
     return -1;
 }
 
-static void release_cluster(fat32_t *fs, uint32_t cluster)
+void fat32_release_cluster(fat32_t *fs, uint32_t cluster)
 {
-    if (set_fat_entry(fs, cluster, 0) == 0)
+    if (fat32_set_fat_entry(fs, cluster, 0) == 0)
         update_fsinfo(fs, +1, cluster);
 }
 
 /* Find a deleted or unused directory entry; grow the parent directory if
  * all of its existing clusters are full. */
-static int find_free_slot(fat32_t *fs, uint32_t dir_cluster, uint64_t *slot)
+int fat32_find_free_slot(fat32_t *fs, uint32_t dir_cluster, uint64_t *slot)
 {
     uint32_t c = dir_cluster;
     for (uint32_t steps = 0; steps < fs->total_clusters; steps++) {
@@ -171,10 +171,10 @@ static int find_free_slot(fat32_t *fs, uint32_t dir_cluster, uint64_t *slot)
         uint32_t next = fat32_next_cluster(fs, c);
         if (next >= FAT32_EOC) {
             uint32_t fresh;
-            if (alloc_cluster(fs, &fresh) != 0)
+            if (fat32_alloc_cluster(fs, &fresh) != 0)
                 return -1;
-            if (set_fat_entry(fs, c, fresh) != 0) {
-                release_cluster(fs, fresh);
+            if (fat32_set_fat_entry(fs, c, fresh) != 0) {
+                fat32_release_cluster(fs, fresh);
                 return -1;
             }
             *slot = fat32_cluster_offset(fs, fresh);
@@ -187,7 +187,7 @@ static int find_free_slot(fat32_t *fs, uint32_t dir_cluster, uint64_t *slot)
     return -1;
 }
 
-static int save_entry(fat32_t *fs, uint64_t where, const dentry_t *entry)
+int fat32_save_entry(fat32_t *fs, uint64_t where, const dentry_t *entry)
 {
     if (fseek(fs->fp, (long)where, SEEK_SET) != 0 ||
         fwrite(entry, sizeof(*entry), 1, fs->fp) != 1)
@@ -198,7 +198,7 @@ static int save_entry(fat32_t *fs, uint64_t where, const dentry_t *entry)
 static int create_entry(fat32_t *fs, const char *name, int is_dir)
 {
     uint8_t short_name[11];
-    if (make_short_name(name, short_name) != 0) {
+    if (fat32_make_short_name(name, short_name) != 0) {
         printf("Error: invalid 8.3 name '%s'\n", name);
         return -1;
     }
@@ -211,7 +211,7 @@ static int create_entry(fat32_t *fs, const char *name, int is_dir)
 
     uint32_t fresh = 0;
     if (is_dir) {
-        if (alloc_cluster(fs, &fresh) != 0) {
+        if (fat32_alloc_cluster(fs, &fresh) != 0) {
             printf("Error: no free cluster available for directory\n");
             return -1;
         }
@@ -233,18 +233,18 @@ static int create_entry(fat32_t *fs, const char *name, int is_dir)
         dotdot.DIR_FstClusHI = (uint16_t)(parent >> 16);
         dotdot.DIR_FstClusLO = (uint16_t)parent;
         uint64_t start = fat32_cluster_offset(fs, fresh);
-        if (save_entry(fs, start, &dot) != 0 ||
-            save_entry(fs, start + sizeof(dot), &dotdot) != 0) {
-            release_cluster(fs, fresh);
+        if (fat32_save_entry(fs, start, &dot) != 0 ||
+            fat32_save_entry(fs, start + sizeof(dot), &dotdot) != 0) {
+            fat32_release_cluster(fs, fresh);
             printf("Error: failed to initialize directory\n");
             return -1;
         }
     }
 
     uint64_t slot;
-    if (find_free_slot(fs, fs->cwd_cluster, &slot) != 0) {
+    if (fat32_find_free_slot(fs, fs->cwd_cluster, &slot) != 0) {
         if (fresh)
-            release_cluster(fs, fresh);
+            fat32_release_cluster(fs, fresh);
         printf("Error: could not find space in current directory\n");
         return -1;
     }
@@ -255,9 +255,9 @@ static int create_entry(fat32_t *fs, const char *name, int is_dir)
     e.DIR_FstClusHI = (uint16_t)(fresh >> 16);
     e.DIR_FstClusLO = (uint16_t)fresh;
     e.DIR_FileSize = 0;
-    if (save_entry(fs, slot, &e) != 0) {
+    if (fat32_save_entry(fs, slot, &e) != 0) {
         if (fresh)
-            release_cluster(fs, fresh);
+            fat32_release_cluster(fs, fresh);
         printf("Error: could not write directory entry\n");
         return -1;
     }

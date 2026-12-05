@@ -18,8 +18,8 @@ static int same_name(const char *a, const char *b)
     return *a == *b;
 }
 
-static open_file_t *find_open(open_files_t *table, uint32_t dir,
-                              const char *name)
+open_file_t *fat32_find_open(open_files_t *table, uint32_t dir,
+                             const char *name)
 {
     for (int i = 0; i < FAT32_MAX_OPEN_FILES; i++) {
         open_file_t *f = &table->entries[i];
@@ -27,6 +27,14 @@ static open_file_t *find_open(open_files_t *table, uint32_t dir,
             return f;
     }
     return NULL;
+}
+
+int fat32_dir_has_open(const open_files_t *table, uint32_t dir)
+{
+    for (int i = 0; i < FAT32_MAX_OPEN_FILES; i++)
+        if (table->entries[i].used && table->entries[i].dir_cluster == dir)
+            return 1;
+    return 0;
 }
 
 static int get_number(const char *text, uint32_t *out)
@@ -87,7 +95,7 @@ int fat32_open(fat32_t *fs, open_files_t *table,
 
     char canonical[13];
     fat32_format_name(&entry, canonical);
-    if (find_open(table, fs->cwd_cluster, canonical)) {
+    if (fat32_find_open(table, fs->cwd_cluster, canonical)) {
         printf("Error: %s is already open\n", name);
         return -1;
     }
@@ -132,7 +140,7 @@ int fat32_close(fat32_t *fs, open_files_t *table, const char *name)
     }
     char canonical[13];
     fat32_format_name(&entry, canonical);
-    open_file_t *f = find_open(table, fs->cwd_cluster, canonical);
+    open_file_t *f = fat32_find_open(table, fs->cwd_cluster, canonical);
     if (f == NULL) {
         printf("Error: %s is not open\n", name);
         return -1;
@@ -174,7 +182,7 @@ int fat32_lseek(fat32_t *fs, open_files_t *table,
     }
     char canonical[13];
     fat32_format_name(&entry, canonical);
-    open_file_t *f = find_open(table, fs->cwd_cluster, canonical);
+    open_file_t *f = fat32_find_open(table, fs->cwd_cluster, canonical);
     if (f == NULL) {
         printf("Error: %s is not open\n", name);
         return -1;
@@ -207,7 +215,7 @@ int fat32_read(fat32_t *fs, open_files_t *table,
     }
     char canonical[13];
     fat32_format_name(&entry, canonical);
-    open_file_t *f = find_open(table, fs->cwd_cluster, canonical);
+    open_file_t *f = fat32_find_open(table, fs->cwd_cluster, canonical);
     if (f == NULL) {
         printf("Error: %s is not open\n", name);
         return -1;

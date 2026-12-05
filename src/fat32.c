@@ -208,6 +208,45 @@ int fat32_find(const fat32_t *fs, uint32_t dir_cluster,
     return fat32_walk_dir(fs, dir_cluster, find_cb, &f) == 1 ? 0 : -1;
 }
 
+int fat32_locate(const fat32_t *fs, uint32_t dir_cluster, const char *name,
+                 dentry_t *out, uint64_t *where)
+{
+    uint32_t c = dir_cluster;
+    for (uint32_t steps = 0; valid_cluster(fs, c) && steps < fs->total_clusters;
+         steps++, c = fat32_next_cluster(fs, c)) {
+        uint64_t start = fat32_cluster_offset(fs, c);
+        for (uint32_t off = 0; off < fs->cluster_size; off += sizeof(dentry_t)) {
+            dentry_t e;
+            if (fseek(fs->fp, (long)(start + off), SEEK_SET) != 0 ||
+                fread(&e, sizeof(e), 1, fs->fp) != 1)
+                return -1;
+            if (e.DIR_Name[0] == 0x00)             /* no more entries */
+                return -1;
+            if (e.DIR_Name[0] == 0xE5 || (e.DIR_Attr & 0x3F) == ATTR_LONG_NAME ||
+                (e.DIR_Attr & ATTR_VOLUME_ID))
+                continue;
+            char shown[13];
+            fat32_format_name(&e, shown);
+            if (name_equal_ci(shown, name)) {
+                *out = e;
+                *where = start + off;
+                return 0;
+            }
+        }
+    }
+    return -1;
+}
+
+uint32_t fat32_parent_cluster(const fat32_t *fs, uint32_t dir_cluster)
+{
+    const uint32_t root = fs->bpb.BPB_RootClus;
+    dentry_t parent;
+    if (dir_cluster == root || fat32_find(fs, dir_cluster, "..", &parent) != 0)
+        return root;
+    uint32_t c = fat32_entry_cluster(&parent);
+    return c == 0 ? root : c;     /* ".." stores 0 when the parent is the root */
+}
+
 /* ------------------------------------------------------------------ */
 /* ls                                                                  */
 /* ------------------------------------------------------------------ */

@@ -114,6 +114,14 @@ int fat32_walk_dir(const fat32_t *fs, uint32_t dir_cluster,
 int fat32_find(const fat32_t *fs, uint32_t dir_cluster,
                const char *name, dentry_t *out);
 
+/* Like fat32_find, but also gives the byte offset of the entry in the image
+ * so it can be rewritten or deleted in place. 0 if found, -1 if not. */
+int fat32_locate(const fat32_t *fs, uint32_t dir_cluster, const char *name,
+                 dentry_t *out, uint64_t *where);
+
+/* Cluster of a directory's parent (the root is its own parent). */
+uint32_t fat32_parent_cluster(const fat32_t *fs, uint32_t dir_cluster);
+
 /* --- commands --- */
 void fat32_ls(const fat32_t *fs);
 int  fat32_cd(fat32_t *fs, const char *path);
