@@ -1,52 +1,58 @@
 # FAT32 File System Utility
 
-[Description]
+A shell-like utility for mounting a FAT32 disk image and navigating, creating, reading, writing, and deleting its files and directories.
 
 ## Group Members
-- **John Doe**: jd19@fsu.edu
-- **Jane Smith**: js19@fsu.edu
-- **Alex Brown**: ab19@fsu.edu
+- **Miles Burkart**
+- **Chamee Nernginn**
+- **Upi Shanker**
+
 ## Division of Labor
 
 ### Part 1: Mounting the Image
-- **Responsibilities**: [Description]
-- **Assigned to**: John Doe
+- **Responsibilities**: Loading and mounting the image from the FAT32 image file
+- **Assigned to**: Miles
 
 ### Part 2: Navigation
-- **Responsibilities**: [Description]
-- **Assigned to**: Jane Smith
+- **Responsibilities**: Implement `cd` and `ls` commands
+- **Assigned to**: Miles
 
 ### Part 3: Create
-- **Responsibilities**: [Description]
-- **Assigned to**: Alex Brown
+- **Responsibilities**: Implement `mkdir` and `creat` commands
+- **Assigned to**: Chamee
 
 ### Part 4: Read
-- **Responsibilities**: [Description]
-- **Assigned to**: Alex Brown, Jane Smith
+- **Responsibilities**: Implement `open`, `close`, `lsof`, `lseek`, and `read` commands
+- **Assigned to**: Chamee
 
 ### Part 5: Update
-- **Responsibilities**: [Description]
-- **Assigned to**: Alex Brown, Jane Smith
+- **Responsibilities**: Implement `write` and `mv` commands
+- **Assigned to**: Upi
 
 ### Part 6: Delete
-- **Responsibilities**: [Description]
-- **Assigned to**: Jane Smith
-
-### Extra Credit
-- **Responsibilities**: [Description]
-- **Assigned to**: Alex Brown
+- **Responsibilities**: Implement `rm` and `rmdir` commands
+- **Assigned to**: Upi
 
 ## File Listing
 ```
 filesys/
 │
 ├── src/
+│ ├── create.c
+│ ├── delete.c
+│ ├── fat32.c
+│ ├── filesys.c
 │ ├── lexer.c
-│ └── ...
+│ ├── read.c
+│ └── update.c
 │
 ├── include/
-│ └── lexer.h
-│ └── ...
+│ ├── create.h
+│ ├── delete.h
+│ ├── fat32.h
+│ ├── lexer.h
+│ ├── read.h
+│ └── update.h
 │
 ├── README.md
 └── Makefile
@@ -54,30 +60,17 @@ filesys/
 ## How to Compile & Execute
 
 ### Requirements
-- **Compiler**: e.g., `gcc` for C/C++, `rustc` for Rust.
-- **Dependencies**: List any libraries or frameworks necessary (rust only).
+
+- **Compiler**: `gcc`
 
 ### Compilation
-For a C/C++ example:
 ```bash
 make
 ```
-This will build the executable in ...
+This will build the executable at `bin/filesys`
+
 ### Execution
 ```bash
 make run
 ```
-This will run the program ...
-
-## Bugs
-- **Bug 1**: This is bug 1.
-- **Bug 2**: This is bug 2.
-- **Bug 3**: This is bug 3.
-
-## Extra Credit
-- **Extra Credit 1**: [Extra Credit Option]
-- **Extra Credit 2**: [Extra Credit Option]
-- **Extra Credit 3**: [Extra Credit Option]
-
-## Considerations
-[Description]
+This will run the program.
